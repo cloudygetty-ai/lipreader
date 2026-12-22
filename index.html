@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lip Reader</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;900&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --obsidian:#0d0b0a;--oxblood:#241112;--ember:#4a1a17;--vellum:#e9dcc4;--ink:#1e1610;--bone:#f3ead8;
+  --dim:#b9a98c;--gold:#c89d4c;--blood:#8f2418;
+  --display:"Cinzel",Georgia,serif;--body:"Crimson Pro",Georgia,serif;--mono:"JetBrains Mono",ui-monospace,monospace;
+  --line:1px solid color-mix(in srgb,var(--gold) 55%,transparent);
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:var(--bone);font:18px/1.5 var(--body);
+  background:radial-gradient(90% 60% at 30% 0,var(--ember),transparent 70%),radial-gradient(circle at 50% 0,var(--oxblood),var(--obsidian) 75%) fixed}
+main{max-width:1240px;margin:auto;padding:20px 20px 40px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;padding-bottom:14px}
+h1{font:900 clamp(30px,5vw,46px)/1.05 var(--display);margin:0;color:var(--bone);text-shadow:0 2px 18px #c89d4c55}
+header p{margin:0;color:var(--dim)}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}main{padding:14px 14px 32px}}
+.frame{position:relative;border:var(--line);outline:var(--line);outline-offset:-7px;border-radius:4px;box-shadow:0 18px 40px #000a}
+.frame::before,.frame::after{content:"◆";position:absolute;z-index:3;left:50%;translate:-50% 0;color:var(--gold);font-size:13px;line-height:1;background:var(--obsidian);padding:0 8px;pointer-events:none}
+.frame::before{top:-7px}.frame::after{bottom:-7px}
+button,label.btn{font:600 14px/1.2 var(--mono);min-height:44px;padding:10px 16px;border-radius:4px;border:var(--line);background:#0009;color:var(--bone);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s}
+button:hover:not(:disabled),label.btn:hover{border-color:var(--gold);background:var(--ember)}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--gold);color:var(--ink)}
+.primary:hover:not(:disabled){background:#dfb768}
+:focus-visible,label.btn:focus-within{outline:3px solid var(--bone);outline-offset:2px}
+.sr{position:absolute;opacity:0;width:1px;height:1px}
+/* stage */
+#stage{background:#050404;aspect-ratio:16/10;display:grid;place-items:center;overflow:clip;overflow-clip-margin:9px}
+#stage video{grid-area:1/1;width:100%;height:100%;object-fit:contain}
+#drop{grid-area:1/1;text-align:center;padding:24px;display:grid;gap:16px;justify-items:center}
+#drop p{margin:0;max-width:34ch;color:var(--dim)}
+#stage.over{background:var(--ember)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#faces{position:absolute;inset:0;pointer-events:none}
+#faces button{position:absolute;min-height:0;padding:0;background:none;border:2px dashed var(--gold);pointer-events:auto}
+#faces button[aria-pressed=true]{border:3px solid var(--gold);box-shadow:0 0 0 2px #000,0 0 24px var(--gold)}
+#lens{position:absolute;right:20px;top:20px;width:clamp(88px,24%,150px);aspect-ratio:1;border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 0 4px var(--obsidian),0 0 34px #c89d4c88;background:#000}
+#bar{margin-top:16px;justify-content:space-between}
+#range{font:400 14px var(--mono);color:var(--dim)}
+#engine{font:400 14px var(--mono);color:var(--dim)}
+#range input,#eng{width:76px;min-height:44px;font:16px var(--mono);background:#0009;color:var(--bone);border:var(--line);border-radius:4px;padding:6px 8px}
+#status{margin:14px 0 0;font:400 14px/1.5 var(--mono);color:var(--dim);min-height:1.5em}
+#status.bad{color:#ff9b84}
+progress{display:block;width:100%;height:6px;margin-top:8px;appearance:none;border:0;background:#0008}
+progress::-webkit-progress-bar{background:#0008}progress::-webkit-progress-value{background:var(--gold)}progress::-moz-progress-bar{background:var(--gold)}
+/* scroll */
+#scroll{color:var(--ink);background:
+  radial-gradient(120% 90% at 50% 50%,transparent 55%,#8a5a2a55),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .05' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .14 0 0 0 .32 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),var(--vellum);
+  padding:28px 28px 24px;min-height:340px;display:flex;flex-direction:column}
+#scroll h2{font:900 22px/1.1 var(--display);margin:0 0 12px}
+#out{flex:1;font-size:22px;line-height:1.55}
+#out p{margin:0 0 14px}
+#out .empty{font-style:italic;color:#5b4731;font-size:19px}
+#out time{display:block;font:400 13px var(--mono);color:#5b4731}
+.w{all:unset;font:inherit;cursor:pointer;border-radius:3px;padding:0 1px}
+.w:hover{background:#c89d4c66}.w:focus-visible{outline:2px solid var(--blood)}
+.w.lo{color:var(--blood);text-decoration:underline wavy 1px;text-underline-offset:5px}
+.w.now{background:var(--gold)}
+details{font-size:17px;margin:-6px 0 16px}summary{cursor:pointer;font:400 13px/2.4 var(--mono);color:#5b4731}
+details li{margin:2px 0}
+.cue{font:400 13px var(--mono);color:#5b4731;white-space:nowrap}.cue.gap{color:var(--blood)}
+.w.big{font-weight:600}
+#key{font-size:16px;color:#5b4731;margin:0 0 14px}#key i{font-style:normal;color:var(--blood);text-decoration:underline wavy 1px;text-underline-offset:4px}
+#scroll button.act{background:#1e1610;color:var(--bone)}
+footer{margin-top:22px;color:var(--dim);font-size:16px}footer a{color:var(--gold)}
+main{padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(32px,env(safe-area-inset-bottom));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Lip Reader</h1><p>Turns silent English video into text. The video stays on this device.</p></header>
+<!--PWA-UI-->
+<div class="cols">
+<section aria-label="Video">
+  <div id="stage" class="frame">
+    <div id="drop">
+      <p>Drop in a video with one face turned toward the camera and the mouth clearly visible.</p>
+      <div class="row" style="justify-content:center">
+        <label class="btn primary">Choose video<input id="file" class="sr" type="file" accept="video/*"></label>
+        <button id="cam">Use camera</button>
+      </div>
+    </div>
+    <video id="v" playsinline controls muted hidden></video>
+    <div id="faces"></div>
+    <canvas id="lens" width="88" height="88" hidden role="img" aria-label="The mouth crop the model sees"></canvas>
+  </div>
+  <div id="bar" class="row" hidden>
+    <div id="range" class="row"><label>From <input id="from" type="number" min="0" step="0.5" value="0"></label><label>to <input id="to" type="number" min="0" step="0.5"></label> sec</div>
+    <label id="engine" hidden>Engine <select id="eng"><option value="deep">Deep</option><option value="quick">Quick</option></select></label>
+    <div class="row"><button id="reset">New video</button><button id="go" class="primary">Read lips</button></div>
+  </div>
+  <p id="status" role="status"></p><progress id="prog" max="1" value="0" hidden></progress>
+</section>
+<section id="scroll" class="frame" aria-label="Transcript">
+  <h2>Transcript</h2>
+  <div id="out"><p class="empty">The words will appear here. Select any word to jump to that moment in the video.</p></div>
+  <p id="key" hidden></p>
+  <div id="acts" class="row" hidden><button class="act" id="copy">Copy text</button><button class="act" id="srt">Save subtitles</button></div>
+</section>
+</div>
+<footer>Every line is a best guess. Many sounds look identical on the lips, and wrong words can read smoothly, so don't treat this as proof of what someone said. Models: <a href="https://github.com/mpc001/auto_avsr">Auto-AVSR</a> and, in Deep, <a href="https://github.com/jxzhanggg/FLARE">FLARE</a>. Research and non-commercial use only.</footer>
+</main>
+
+<!-- Inference worker: model download, windowed inference, CTC beam search -->
+<script type="text/plain" id="workerSrc">
+import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.wasm.min.mjs";
+ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/";
+const REV="9359b251b8d9b8e2d63bada99013bb92eee3b087";
+const BASE="https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx/resolve/"+REV+"/";
+const FILES={model:["lipread_ctc.int8.onnx",203357712,"da02d72ee472eb3d7d50f7dd309bfe81973acb4cac8bb770dd86aa97872f195b"],
+             tokens:["tokens.json",78452,"97f0f20cfebadaf51f7cdb9e7a26835fa0fbd6a956701434e899a4f9934d979c"]};
+let session,tokens;
+
+async function digest(buf){return [...new Uint8Array(await crypto.subtle.digest("SHA-256",buf))].map(b=>b.toString(16).padStart(2,"0")).join("")}
+async function get([name,size,sha]){
+  const url=BASE+name;let cache=null;
+  try{cache=await caches.open("lipreader-v1");const hit=await cache.match(url);if(hit){const b=await hit.arrayBuffer();if(b.byteLength===size)return b}}catch{cache=null}
+  const r=await fetch(url);if(!r.ok)throw Error("Model download failed ("+r.status+")");
+  const buf=new Uint8Array(size),rd=r.body.getReader();let n=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;if(n+value.length>size)throw Error("The model file has an unexpected size");buf.set(value,n);n+=value.length;postMessage({type:"load",v:n/size,mb:n/1e6})}
+  if(n!==size)throw Error("The model download was cut short. Try again");
+  if(self.crypto?.subtle&&await digest(buf)!==sha)throw Error("The model file failed its integrity check");
+  if(cache)try{await cache.put(url,new Response(buf))}catch{}
+  return buf.buffer;
+}
+async function init(){
+  if(session)return;
+  tokens=JSON.parse(new TextDecoder().decode(await get(FILES.tokens)));
+  const m=await get(FILES.model);postMessage({type:"load",v:1,mb:203});
+  session=await ort.InferenceSession.create(m,{executionProviders:["wasm"]});
+}
+/*DECODER*/
+const lse=(a,b)=>a===-Infinity?b:b===-Infinity?a:Math.max(a,b)+Math.log1p(Math.exp(-Math.abs(a-b)));
+// CTC prefix beam search. frames: [[[tokenId,logp],...top K], blankLogp]
+function beamSearch(frames,width=24){
+  const root={c:-1,up:null,kids:new Map,p:-Infinity,t:0};
+  let beam=new Map([[root,[0,-Infinity]]]);
+  frames.forEach(([top,blank],t)=>{
+    const next=new Map,at=n=>{let e=next.get(n);if(!e)next.set(n,e=[-Infinity,-Infinity]);return e};
+    for(const[n,[pb,pn]]of beam){
+      const tot=lse(pb,pn);let e=at(n);e[0]=lse(e[0],tot+blank);
+      for(const[c,p]of top){
+        let add=tot;
+        if(c===n.c){e=at(n);e[1]=lse(e[1],pn+p);if(p>n.p){n.p=p;n.t=t}add=pb}
+        if(add===-Infinity)continue;
+        let k=n.kids.get(c);if(!k)n.kids.set(c,k={c,up:n,kids:new Map,p:-Infinity,t});
+        if(p>k.p){k.p=p;k.t=t}
+        e=at(k);e[1]=lse(e[1],add+p);
+      }
+    }
+    beam=new Map([...next].sort((a,b)=>lse(...b[1])-lse(...a[1])).slice(0,width));
+  });
+  return [...beam.keys()].map(n=>{const a=[];for(;n.up;n=n.up)a.unshift({c:n.c,t:n.t,p:Math.exp(n.p)});return a});
+}
+function toWords(path,tokens){
+  const out=[];
+  for(const{c,t,p}of path){
+    const s=tokens[c],start=s.startsWith("\u2581"),txt=s.replace(/\u2581/g,"");
+    if(start||!out.length)out.push({text:txt,t0:t,t1:t,p});
+    else{const w=out[out.length-1];w.text+=txt;w.t1=t;w.p=Math.min(w.p,p)}
+  }
+  return out.filter(w=>w.text);
+}
+/*END*/
+function topK(row,k=20){
+  const cut=Math.max(...row)-9,a=[];
+  for(let i=1;i<row.length-1;i++)if(row[i]>cut)a.push([i,row[i]]);
+  return[a.sort((x,y)=>y[1]-x[1]).slice(0,k),row[0]];
+}
+async function read(px,T){
+  const S=88*88,CORE=350,PAD=25,frames=[];
+  for(let s=0;s<T;s+=CORE){
+    let e=Math.min(T,s+CORE);if(T-e<PAD*2)e=T;
+    const a=Math.max(0,s-PAD),b=Math.min(T,e+PAD),x=new Float32Array((b-a)*S);
+    for(let i=0;i<x.length;i++)x[i]=(px[a*S+i]/255-.421)/.165;
+    const o=(await session.run({video:new ort.Tensor("float32",x,[1,1,b-a,88,88])})).log_probs,V=o.dims.at(-1);
+    for(let t=s;t<e;t++)frames.push(topK(o.data.subarray((t-a)*V,(t-a+1)*V)));
+    if(e===T)break;
+  }
+  const paths=beamSearch(frames),words=toWords(paths[0],tokens),alts=[];
+  const str=w=>w.map(x=>x.text).join(" "),first=str(words);
+  for(const p of paths.slice(1)){const s=str(toWords(p,tokens));if(s&&s!==first&&!alts.includes(s))alts.push(s);if(alts.length===3)break}
+  return{words,alts};
+}
+onmessage=async({data:d})=>{
+  try{
+    if(d.type==="init"){await init();postMessage({id:d.id,ok:1})}
+    else postMessage({id:d.id,ok:1,...await read(d.px,d.T)});
+  }catch(e){postMessage({id:d.id,err:e.message||String(e)})}
+};
+</script>
+
+<script type="module">
+const $=i=>document.getElementById(i),v=$("v"),FPS=25,LOW=[.7,.8];
+const VISION="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
+const MP="https://storage.googleapis.com/mediapipe-models/",MARKS=MP+"face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const FACE=MP+"face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
+// Mean-face anchors: right eye, left eye, nose tip, mouth centre (256x256 reference, Auto-AVSR)
+const REF=[[102.0739,94.2723],[156.3613,93.5782],[129.0037,135.9034],[129.3134,157.8230]];
+const PS=256; // stored face patch size
+let url=null,pick=null,busy=false,stop=false,rec=null,stream=null,result=[],det=null,marks=null,name="lips";
+
+const say=(m,bad)=>{$("status").textContent=m;$("status").classList.toggle("bad",!!bad)};
+const bar=x=>{$("prog").hidden=x==null;if(x!=null)$("prog").value=x};
+const clock=s=>`${Math.floor(s/60)}:${(s%60).toFixed(1).padStart(4,"0")}`;
+
+/* ---------- worker ---------- */
+let worker=null,seq=0;const waits=new Map;
+function call(msg,tr=[]){
+  if(!worker){
+    const src=$("workerSrc").textContent,blob=t=>URL.createObjectURL(new Blob([t],{type:"text/javascript"}));
+    const got=d=>{
+      if(d.type==="load"){bar(d.v);say(d.v<1?`Downloading the model, ${d.mb.toFixed(0)} of 203 MB. This happens once.`:"Starting the model…");return}
+      const w=waits.get(d.id);waits.delete(d.id);d.err?w[1](Error(d.err)):w[0](d);
+    };
+    const fail=()=>{for(const w of waits.values())w[1](Error("The model couldn't start. Check your connection and try again"));waits.clear();worker=null};
+    if(location.protocol==="file:"){ // browsers block module workers for pages opened from disk, so run on this thread
+      self.lipPost=got;
+      const mod=import(blob("const postMessage=m=>self.lipPost(m);\n"+src.replace(/^onmessage=/m,"export const handle=")));
+      worker={postMessage:m=>mod.then(x=>setTimeout(()=>x.handle({data:m}),30),fail)};
+    }else{worker=new Worker(blob(src),{type:"module"});worker.onmessage=e=>got(e.data);worker.onerror=fail}
+  }
+  return new Promise((a,b)=>{const id=++seq;waits.set(id,[a,b]);worker.postMessage({...msg,id},tr)});
+}
+
+/* Deep engine: present when this page is served by lipreader.py */
+let deep=null;
+if(location.protocol==="http:")fetch("/engine").then(r=>r.ok?r.json():null).then(d=>{if(d?.device){deep=d;$("engine").hidden=false}}).catch(()=>{});
+const useDeep=()=>deep&&$("eng").value==="deep";
+async function readCrops(px,T){
+  if(!useDeep()){const lip=px.slice(0,T*7744);return call({type:"read",px:lip,T},[lip.buffer])}
+  const r=await fetch("/read",{method:"POST",body:px}).catch(()=>{throw Error("The deep engine stopped responding. Restart lipreader.py")}),d=await r.json();
+  if(!r.ok)throw Error(d.error);return d;
+}
+/* Delivery cues, measured from how much the mouth moves. No emotion or intent is inferred. */
+function motion(px,T){
+  const m=new Float32Array(T);
+  for(let i=1;i<T;i++){let s=0;for(let j=i*7744,e=j+7744;j<e;j+=3)s+=Math.abs(px[j]-px[j-7744]);m[i]=s/2582}
+  return m.map((_,i)=>{const a=m.subarray(Math.max(0,i-1),i+2);return a.reduce((x,y)=>x+y)/a.length});
+}
+const med=a=>a.length?[...a].sort((x,y)=>x-y)[a.length>>1]:0;
+function cues(words,m,looks){ // word times are still in frames here
+  const peak=words.map((w,i)=>Math.max(...m.subarray(Math.max(0,w.t0-2),Math.min(m.length,w.t1+4)))),mid=med(peak);
+  const base={smile:med(looks.filter(Boolean).map(x=>x.smile)),brow:med(looks.filter(Boolean).map(x=>x.brow))};
+  const talk=med([].concat(...words.map(w=>[...m.subarray(w.t0,w.t1+3)])));
+  words.forEach((w,i)=>{
+    w.big=words.length>4&&peak[i]>mid*1.6;
+    const L=looks.slice(w.t0,w.t1+4).filter(Boolean),val=k=>med(L.map(x=>x[k]));
+    w.face=val("smile")>Math.max(.5,base.smile+.3)?"smiling":val("brow")>Math.max(.45,base.brow+.35)?"brows raised":"";
+    const n=words[i+1];if(!n||n.t0-w.t1<20)return;
+    const g=m.subarray(w.t1+5,n.t0-3),moving=g.filter(x=>x>talk*.7).length/g.length;
+    w.gap={s:(n.t0-w.t1)/FPS,moving:moving>.5};
+  });
+  const held=words.map((w,i)=>w.face===words[i-1]?.face||w.face===words[i+1]?.face);words.forEach((w,i)=>{if(!held[i])w.face=""}); // ignore one-word flickers
+}
+
+/* ---------- face detection ---------- */
+async function detector(){
+  return det??=(async()=>{
+    const{FaceDetector,FaceLandmarker,FilesetResolver}=await import(VISION+"/vision_bundle.mjs"),fs=await FilesetResolver.forVisionTasks(VISION+"/wasm");
+    marks=await FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MARKS,delegate:"CPU"},runningMode:"IMAGE",outputFaceBlendshapes:true});
+    return FaceDetector.createFromOptions(fs,
+      {baseOptions:{modelAssetPath:FACE,delegate:"CPU"},runningMode:"IMAGE",minDetectionConfidence:.5});
+  })().catch(e=>{det=null;throw Error("The face detector couldn't load. Check your connection and try again")});
+}
+// Lip gap plus two visible expressions, read from the current face patch
+function look(){
+  const r=marks.detect(work),p=r.faceLandmarks[0];if(!p)return null;
+  const d=(a,b)=>Math.hypot(p[a].x-p[b].x,p[a].y-p[b].y),b={};for(const c of r.faceBlendshapes[0].categories)b[c.categoryName]=c.score;
+  return{gap:d(13,14)/d(10,152),brow:b.browInnerUp,smile:(b.mouthSmileLeft+b.mouthSmileRight)/2};
+}
+// Photos, listeners and false faces make the models invent words, so only moving lips are read
+function talking(fr){
+  const g=fr.filter(f=>f.look).map(f=>f.look.gap);if(g.length*4<=fr.length)return false;
+  let s=0;for(let i=1;i<g.length;i++)s+=Math.abs(g[i]-g[i-1]);return s/(g.length-1)>.005;
+}
+const work=new OffscreenCanvas(PS,PS),wc=work.getContext("2d",{willReadFrequently:true});
+// Detect inside a square region of the source; returns faces in source pixels
+function detectIn(d,src,x,y,s){
+  wc.fillStyle="#000";wc.fillRect(0,0,PS,PS);wc.drawImage(src,x,y,s,s,0,0,PS,PS);
+  const k=s/PS;
+  return d.detect(work).detections.map(f=>{const b=f.boundingBox;return{
+    cx:x+(b.originX+b.width/2)*k,cy:y+(b.originY+b.height/2)*k,w:b.width*k,
+    lm:f.keypoints.slice(0,4).map(p=>[x+p.x*s,y+p.y*s])}});
+}
+// Whole frame first, then overlapping tiles so distant faces are still found
+function detectAll(d,src,W,H){
+  const S=Math.max(W,H);let f=detectIn(d,src,(W-S)/2,(H-S)/2,S);
+  if(f.length)return f;
+  const t=Math.min(W,H)*.6;
+  for(let y=0;y<=H-t+1;y+=t/2)for(let x=0;x<=W-t+1;x+=t/2)for(const n of detectIn(d,src,x,y,t))
+    if(!f.some(o=>Math.hypot(o.cx-n.cx,o.cy-n.cy)<n.w*.5))f.push(n);
+  return f;
+}
+const near=(fs,p)=>fs.reduce((a,b)=>!a||Math.hypot(b.cx-p.cx,b.cy-p.cy)<Math.hypot(a.cx-p.cx,a.cy-p.cy)?b:a,null);
+const largest=fs=>fs.reduce((a,b)=>!a||b.w>a.w?b:a,null);
+
+/* ---------- mouth crop: matches Auto-AVSR preprocessing ---------- */
+function similarity(src){ // least-squares similarity src -> REF
+  const m=a=>[0,1].map(i=>a.reduce((s,p)=>s+p[i],0)/a.length),a=m(src),b=m(REF);let n=0,c=0,d=0;
+  src.forEach((p,i)=>{const x=p[0]-a[0],y=p[1]-a[1],u=REF[i][0]-b[0],w=REF[i][1]-b[1];n+=x*x+y*y;c+=x*u+y*w;d+=x*w-y*u});
+  c/=n;d/=n;return{c,d,tx:b[0]-c*a[0]+d*a[1],ty:b[1]-d*a[0]-c*a[1]};
+}
+// Returns T mouth crops followed by T whole-face crops, 88x88 each
+function cropMouths(fr){
+  const T=fr.length,out=new Uint8Array(T*15488),ok=fr.map((f,i)=>f.lm?i:-1).filter(i=>i>=0);
+  for(let k=0,i=0;i<T;i++){ // fill missed detections
+    if(fr[i].lm)continue;
+    while(k<ok.length&&ok[k]<i)k++;
+    const a=ok[k-1],b=ok[k];
+    if(a==null||b==null)fr[i].fill=fr[a??b].lm;
+    else fr[i].fill=fr[a].lm.map((p,j)=>p.map((q,z)=>q+(fr[b].lm[j][z]-q)*(i-a)/(b-a)));
+  }
+  const L=fr.map(f=>f.lm||f.fill),mean=(p,z)=>(p[0][z]+p[1][z]+p[2][z]+p[3][z])/4;
+  for(let i=0;i<T;i++){
+    const m=Math.min(6,i,T-1-i),s=[[0,0],[0,0],[0,0],[0,0]];
+    for(let j=i-m;j<=i+m;j++)for(let q=0;q<4;q++){s[q][0]+=L[j][q][0]/(2*m+1);s[q][1]+=L[j][q][1]/(2*m+1)}
+    const dx=mean(L[i],0)-mean(s,0),dy=mean(L[i],1)-mean(s,1);for(const p of s){p[0]+=dx;p[1]+=dy}
+    const{c,d,tx,ty}=similarity(s),[mx,my]=s[3],ox=Math.round(c*mx-d*my+tx-48)+4,oy=Math.round(d*mx+c*my+ty-48)+4;
+    const D=c*c+d*d,{g,x:px,y:py,s:ps}=fr[i],k=PS/ps;
+    const at=(X,Y)=>{ // bilinear sample of the stored patch, in source pixels
+      X=(X-px+.5)*k-.5;Y=(Y-py+.5)*k-.5;const x0=Math.floor(X),y0=Math.floor(Y);
+      if(x0<0||y0<0||x0>=PS-1||y0>=PS-1)return 0;
+      const fx=X-x0,fy=Y-y0,o=y0*PS+x0;
+      return(g[o]*(1-fx)+g[o+1]*fx)*(1-fy)+(g[o+PS]*(1-fx)+g[o+PS+1]*fx)*fy+.5;
+    };
+    let cx=0,cy=0,fw=0;for(let j=i-m;j<=i+m;j++){cx+=fr[j].cx/(2*m+1);cy+=fr[j].cy/(2*m+1);fw+=fr[j].w/(2*m+1)}
+    const z=1.61*fw/96,sx=cx-.805*fw,sy=cy-.575*fw; // whole-face crop, second half of the buffer
+    for(let y=0;y<88;y++)for(let x=0;x<88;x++){
+      const u=ox+x-tx,w=oy+y-ty,o=i*7744+y*88+x;
+      out[o]=at((c*u+d*w)/D,(-d*u+c*w)/D);out[T*7744+o]=at(sx+(x+4)*z,sy+(y+4)*z);
+    }
+  }
+  return out;
+}
+const lctx=$("lens").getContext("2d"),lim=lctx.createImageData(88,88);
+function lens(px,i){for(let j=0;j<7744;j++){const a=px[i*7744+j];lim.data[j*4]=a;lim.data[j*4+1]=a*.93;lim.data[j*4+2]=a*.8;lim.data[j*4+3]=255}lctx.putImageData(lim,0,0);$("lens").hidden=false}
+
+/* ---------- frame extraction ---------- */
+const once=(el,ev)=>new Promise((a,b)=>{const c=new AbortController,o={signal:c.signal};el.addEventListener(ev,()=>{c.abort();a()},o);el.addEventListener("error",()=>{c.abort();b(Error("This browser can't decode that video. Try an MP4 (H.264) or WebM file"))},o)});
+async function openVideo(el){
+  const m=once(el,"loadedmetadata");el.src=url;el.load();await m;
+  if(el.readyState<2){ // iPhones hold back picture data until a video has been told to play
+    const d=once(el,"loadeddata");d.catch(()=>{});el.play().then(()=>el.pause()).catch(()=>{});
+    await Promise.race([d,new Promise(r=>setTimeout(r,4000))]);
+  }
+  if(!isFinite(el.duration)){const p=new Promise(r=>{el.ondurationchange=()=>isFinite(el.duration)&&r()});el.currentTime=1e9;await p;el.ondurationchange=null;const s=once(el,"seeked");el.currentTime=0;await s}
+}
+// Yields [slot, picture] at exactly 25 fps. Plays the video through (far faster than seeking),
+// pausing whenever analysis falls behind; seeks only if the browser stops delivering frames.
+async function* grab(p,t0,N){
+  const slot=i=>t0+(i+.5)/FPS,W=p.videoWidth,H=p.videoHeight,z=Math.min(1,1280/Math.max(W,H)),free=[],q=[];
+  let i=0,cur=null,wake=()=>{},over=false,live=true;
+  const pic=()=>{const c=free.pop()||new OffscreenCanvas(Math.round(W*z),Math.round(H*z));c.getContext("2d").drawImage(p,0,0,c.width,c.height);return c};
+  const seek=async t=>{const s=once(p,"seeked");p.currentTime=t;await s};
+  await seek(Math.max(0,slot(0)-.02));
+  if(p.requestVideoFrameCallback){
+    const on=(_,m)=>{if(!live)return;q.push({t:m.mediaTime,c:pic()});if(q.length>20)p.pause();p.requestVideoFrameCallback(on);wake()};
+    p.requestVideoFrameCallback(on);p.onended=()=>{over=true;wake()};
+    try{
+      cur={t:-1,c:pic()};
+      while(i<N){
+        if(!q.length&&!over){
+          if(p.paused)await p.play();
+          let timer;const ok=await Promise.race([new Promise(r=>{wake=()=>r(true)}),new Promise(r=>{timer=setTimeout(r,2500,false)})]);clearTimeout(timer);
+          if(!ok)break;
+          continue;
+        }
+        const n=q.shift();
+        while(i<N&&slot(i)<(n?n.t:p.duration)){yield[i,cur.c];i++}
+        if(!n)return;
+        free.push(cur.c);cur=n;
+      }
+    }finally{live=false;p.pause();p.onended=null}
+  }
+  for(;i<N&&slot(i)<p.duration;i++){await seek(slot(i));const c=pic();yield[i,c];free.push(c)}
+}
+async function scan(t0,t1){
+  const d=await detector(),p=document.createElement("video");p.muted=true;p.playsInline=true;p.preload="auto";
+  p.style.cssText="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none";document.body.append(p); // Safari only delivers frames for attached videos
+  try{return await scanVideo(d,p,t0,t1)}finally{p.pause();p.removeAttribute("src");p.load();p.remove()}
+}
+async function scanVideo(d,p,t0,t1){
+  await openVideo(p);
+  const N=Math.floor((t1-t0)*FPS),segs=[];let seg=null,last=null,miss=0,seen=0,still=0,pk;
+  const end=()=>{if(seg){seg.fr.length-=Math.min(miss,seg.fr.length);if(seg.fr.length>=12){if(talking(seg.fr))segs.push(seg);else still+=seg.fr.length}}seg=null;miss=0};
+  for await(const[i,pic]of grab(p,t0,N)){
+    if(stop)throw Error("Stopped");
+    const W=pic.width,H=pic.height;pk??={x:(pick?.cx??0)*W/p.videoWidth,y:(pick?.cy??0)*W/p.videoWidth};
+    let f=last&&near(detectIn(d,pic,last.cx-last.w*1.3,last.cy-last.w*1.3,last.w*2.6),last);
+    if(f&&Math.hypot(f.cx-last.cx,f.cy-last.cy)>last.w*.6)f=null;
+    if(!f&&(miss%5===0)){ // lost or first frame: search everything
+      const all=detectAll(d,pic,W,H),g=last?near(all,last):pick?near(all,{cx:pk.x,cy:pk.y}):largest(all);
+      if(g){if(last&&(Math.hypot(g.cx-last.cx,g.cy-last.cy)>last.w*.6||Math.abs(Math.log(g.w/last.w))>.4)){end();}f=g}
+    }
+    if(f){last=f;miss=0;seen++}else{miss++;if(miss>10){end();miss=1}}
+    if(f&&!seg)seg={i0:i,fr:[]};
+    if(seg){
+      const S=last.w*2.6,x=last.cx-S/2,y=last.cy-S/2;
+      wc.fillStyle="#000";wc.fillRect(0,0,PS,PS);wc.drawImage(pic,x,y,S,S,0,0,PS,PS);
+      const q=wc.getImageData(0,0,PS,PS).data,g=new Uint8Array(PS*PS);
+      for(let j=0;j<g.length;j++)g[j]=(q[j*4]*77+q[j*4+1]*150+q[j*4+2]*29)>>8;
+      seg.fr.push({g,x,y,s:S,lm:f?.lm,cx:last.cx,cy:last.cy,w:last.w,look:seg.fr.length%2?null:look()});
+      if(f&&i%2===0)lens(cropMouths([{...seg.fr.at(-1)}]),0);
+    }
+    if(i%5===0){await new Promise(r=>setTimeout(r));bar(i/N);say(`Finding the mouth, ${clock(i/FPS)} of ${clock(t1-t0)}`)}
+  }
+  end();
+  return{segs,still,cover:seen/Math.max(1,N)};
+}
+
+/* ---------- UI flow ---------- */
+async function load(blob,n){
+  reset();name=(n||"lips").replace(/\.[^.]+$/,"");url=URL.createObjectURL(blob);
+  $("drop").hidden=true;v.hidden=false;v.controls=true;say("Opening video…");
+  try{await openVideo(v)}catch(e){reset();return say(e.message,1)}
+  $("to").value=Math.floor(Math.min(v.duration,60)*10)/10;$("from").value=0;$("to").max=$("from").max=v.duration;
+  $("bar").hidden=false;say(v.duration>60?"Set to read the first 60 seconds. Change the range to read another part.":"Ready.");
+  findFaces();
+}
+async function findFaces(){
+  const u=url;try{
+    const d=await detector();if(u!==url||busy)return;
+    const fs=detectAll(d,v,v.videoWidth,v.videoHeight);$("faces").replaceChildren();
+    if(fs.length<2)return;
+    const R=$("stage").getBoundingClientRect(),k=Math.min(R.width/v.videoWidth,R.height/v.videoHeight),ox=(R.width-v.videoWidth*k)/2,oy=(R.height-v.videoHeight*k)/2;
+    pick=largest(fs);say(`Found ${fs.length} faces. Select the one to read.`);
+    fs.forEach((f,i)=>{const b=document.createElement("button");b.ariaLabel="Read face "+(i+1);b.ariaPressed=f===pick;
+      b.style.cssText=`left:${ox+(f.cx-f.w/2)*k}px;top:${oy+(f.cy-f.w/2)*k}px;width:${f.w*k}px;height:${f.w*k}px`;
+      b.onclick=()=>{pick=f;for(const c of $("faces").children)c.ariaPressed=c===b};$("faces").append(b)});
+  }catch(e){say(e.message,1)}
+}
+function reset(){
+  stop=true;v.pause();v.removeAttribute("src");v.load();if(url)URL.revokeObjectURL(url);url=null;pick=null;result=[];
+  stream?.getTracks().forEach(t=>t.stop());stream=rec=null;v.srcObject=null;
+  $("drop").hidden=false;v.hidden=$("bar").hidden=$("lens").hidden=$("acts").hidden=$("key").hidden=true;$("faces").replaceChildren();bar(null);say("");
+  $("out").innerHTML='<p class="empty">The words will appear here. Select any word to jump to that moment in the video.</p>';
+}
+async function run(){
+  if(busy){stop=true;say("Stopping…");return}
+  const a=Math.max(0,+$("from").value||0),b=Math.min(v.duration,+$("to").value||v.duration);
+  if(b-a<.5)return say("Choose a range of at least half a second.",1);
+  busy=true;stop=false;$("go").textContent="Stop";$("reset").disabled=true;$("faces").replaceChildren();v.pause();const c0=performance.now(),lock=await navigator.wakeLock?.request("screen").catch(()=>null);
+  try{
+    if(!useDeep()){say("Loading the model…");bar(0);await call({type:"init"})}if(stop)throw Error("Stopped");
+    const{segs,cover,still}=await scan(a,b);
+    if(!segs.length)throw Error(still?"A face is visible, but its lips aren't moving, so there is nothing to read":"No face found in this range. Use footage where the face is larger and turned toward the camera");
+    result=[];const total=segs.reduce((s,x)=>s+x.fr.length,0);let done=0;
+    for(const s of segs){
+      if(stop)throw Error("Stopped");
+      say(useDeep()?`Deep read on ${deep.device==="cuda"?"your GPU":deep.device.toUpperCase()}. ${deep.device==="cpu"?"Without a GPU, allow several seconds per second of video.":""}`:"Reading the lips…");bar(done/total);
+      const T=s.fr.length,px=cropMouths(s.fr),looks=s.fr.map(f=>f.look);s.fr=null;const m=motion(px,T),r=await readCrops(px,T);cues(r.words,m,looks);
+      const at=f=>a+(s.i0+f)/FPS;r.words.forEach(w=>{w.t0=at(w.t0);w.t1=at(w.t1+3)});
+      result.push({t:at(0),...r});done+=T;show();
+    }
+    bar(null);const n=result.reduce((s,r)=>s+r.words.length,0);
+    say(`${n} words in ${((performance.now()-c0)/1000).toFixed(0)} s. Face visible in ${Math.round(cover*100)}% of frames.`+(still?` Skipped ${(still/FPS).toFixed(1)} s where the lips weren't moving.`:"")+(cover<.8?" Gaps in the text may be missing speech.":""));
+  }catch(e){bar(null);say(e.message==="Stopped"?"Stopped.":e.message+(e.message.endsWith(".")?"":"."),e.message!=="Stopped")}
+  lock?.release();if(result.length&&innerWidth<=860)$("scroll").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
+  busy=false;$("go").textContent="Read lips";$("reset").disabled=false;
+}
+function show(){
+  const o=$("out");o.replaceChildren();
+  for(const r of result){
+    const p=document.createElement("p"),t=document.createElement("time");t.textContent=clock(r.t);p.append(t);
+    if(!r.words.length)p.append("(no speech read)");
+    r.words.forEach((w,i)=>{const note=t=>{const c=document.createElement("span");c.className="cue";c.textContent=`[${t}]`;p.append(c," ")};
+      if(w.face&&w.face!==r.words[i-1]?.face)note(w.face);
+      const b=document.createElement("button");b.className="w"+(w.p<LOW[useDeep()?1:0]?" lo":"")+(w.big?" big":"");b.textContent=w.text.toLowerCase();b.dataset.a=w.t0;b.dataset.b=w.t1;
+      b.title=clock(w.t0);b.onclick=()=>{v.currentTime=w.t0;v.play().catch(()=>{})};p.append(b," ");
+      if(w.gap){const c=document.createElement("span");c.className="cue"+(w.gap.moving?" gap":"");c.textContent=w.gap.moving?`[mouth moving, ${w.gap.s.toFixed(1)} s unread]`:`[pause ${w.gap.s.toFixed(1)} s]`;p.append(c," ")}});
+    o.append(p);
+    if(r.alts.length){const d=document.createElement("details"),s=document.createElement("summary"),u=document.createElement("ul");s.textContent="Other possible readings";
+      r.alts.forEach(x=>{const l=document.createElement("li");l.textContent=x.toLowerCase();u.append(l)});d.append(s,u);o.append(d)}
+  }
+  $("key").innerHTML=useDeep()?"<i>Marked words</i> were wrong about half the time in testing. Unmarked ones were right about 94% of the time.":"<i>Marked words</i> were wrong about 6 times in 10 in testing. Unmarked ones were right about 89% of the time.";
+  $("acts").hidden=$("key").hidden=!result.some(r=>r.words.length);
+}
+const lines=()=>result.map(r=>r.words.map(w=>w.text.toLowerCase()).join(" ")).filter(Boolean).join("\n");
+function srt(){
+  const f=s=>{const m=Math.round(s*1000);return[m/36e5,m/6e4%60,m/1e3%60].map(x=>String(Math.floor(x)).padStart(2,"0")).join(":")+","+String(m%1000).padStart(3,"0")},cues=[];
+  for(const r of result){let c=null;for(const w of r.words){if(!c||c.w.length>=8||w.t0-c.b>.7)cues.push(c={a:w.t0,b:w.t1,w:[]});c.w.push(w.text.toLowerCase());c.b=Math.max(c.b,w.t1)}}
+  cues.forEach((c,i)=>{if(cues[i+1])c.b=Math.min(c.b,cues[i+1].a)});
+  return cues.map((c,i)=>`${i+1}\n${f(c.a)} --> ${f(c.b)}\n${c.w.join(" ")}\n`).join("\n");
+}
+$("go").onclick=run;$("reset").onclick=reset;
+$("file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)load(f,f.name)};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(lines());say("Copied.")}catch{say("Copying was blocked. Select the text instead.",1)}};
+$("srt").onclick=async()=>{
+  const f=new File([srt()],name+".srt",{type:"text/plain"});
+  if(matchMedia("(pointer:coarse)").matches&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});
+  const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);
+};
+v.ontimeupdate=()=>{for(const b of $("out").querySelectorAll(".w"))b.classList.toggle("now",!v.paused&&v.currentTime>=+b.dataset.a&&v.currentTime<=+b.dataset.b)};
+v.onplay=()=>$("faces").replaceChildren();
+const st=$("stage");
+addEventListener("dragover",e=>{e.preventDefault();st.classList.add("over")});addEventListener("dragleave",()=>st.classList.remove("over"));
+addEventListener("drop",e=>{e.preventDefault();st.classList.remove("over");const f=e.dataTransfer.files[0];if(f&&!busy&&!rec)load(f,f.name)});
+$("cam").onclick=async()=>{
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},frameRate:{ideal:30}},audio:false})}
+  catch{return say("The camera isn't available. Allow camera access, and open this page over https or as a local file.",1)}
+  $("drop").hidden=true;v.hidden=false;v.controls=false;v.srcObject=stream;v.play();
+  const chunks=[],type=["video/mp4","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+  rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:5e6});rec.ondataavailable=e=>chunks.push(e.data);
+  const b=document.createElement("button");b.className="primary";b.textContent="Stop recording";b.style.cssText="position:absolute;bottom:20px;left:50%;translate:-50% 0";$("stage").append(b);
+  const cut=setTimeout(()=>b.click(),60e3);
+  b.onclick=()=>{clearTimeout(cut);b.remove();rec.onstop=()=>load(new Blob(chunks,{type}),"camera");rec.stop()};
+  rec.start();say("Recording, no sound. Face the camera and speak or mouth the words. Stops after 60 seconds.");
+};
+/*PWA-JS*/
+</script>
+</body>
+</html>
