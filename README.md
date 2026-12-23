@@ -10,7 +10,7 @@ Open `index.html` in Chrome or Edge on a computer. The first read downloads a 20
 
 Live at https://lipreader-pink.vercel.app. It is a copy of Quick that installs to a phone or desktop and works offline.
 
-Vercel builds it from this repo using the settings in `vercel.json`. To build it yourself:
+Every push to `main` updates the live site: Vercel builds it from this repo using the settings in `vercel.json`. To build it yourself:
 
     npm install --no-save sharp@0.34.4
     node icons.mjs
